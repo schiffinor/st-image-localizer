@@ -81,12 +81,15 @@ async function mapPool(items, limit, fn) {
 /**
  * Folder segments for a character: ["Char_Name"] or ["Char_Name", "2"] where 2
  * is the number SillyTavern appended to the avatar file ("Char Name2.png").
- * Matches the layout of images localized by earlier versions.
+ * Matches the layout of images localized by earlier versions, except that
+ * leading/trailing underscores are trimmed: SillyTavern's markdown italics
+ * pass (showdown-underscore.js) runs over rendered HTML and turns
+ * "/_Name_/" inside src attributes into "/<em>Name</em>/", breaking the image.
  */
 function folderFor(charName, avatar) {
     const avatarName = avatar.replace(/\.[^.]+$/, "");
     const charNumber = avatarName.replace(charName, "").replace(/[^0-9]/g, "");
-    const safeChar = charName.replace(/[^a-z0-9_-]/gi, "_") || "Unknown";
+    const safeChar = charName.replace(/[^a-z0-9_-]/gi, "_").replace(/^_+|_+$/g, "") || "Unknown";
     return charNumber ? [safeChar, charNumber] : [safeChar];
 }
 
