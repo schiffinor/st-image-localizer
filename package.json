@@ -1,6 +1,6 @@
 {
   "name": "st-image-localizer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "SillyTavern extension: localize remote media in character cards",
   "main": "index.js",
   "scripts": {

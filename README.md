@@ -6,11 +6,12 @@ A SillyTavern extension that makes character cards self-contained. `/li` downloa
 
 - **Scans every field of the card.** That includes the description, personality, scenario, greetings and alternate greetings, example messages, creator notes, system prompt, lorebook entries and extension data. Regex patterns are left untouched.
 - **Understands real-world markup:**
-  - Markdown images, including titles, `<angle>` links, and nested `[![img](a.png)](b.png)` links.
+  - Markdown images, including titles, `<angle>` links, `=WxH` sizes, and nested `[![img](a.png)](b.png)` links.
+  - The spaced form SillyTavern also renders, `![label] (url)`. `/li` rewrites it to the standard `![label](url)`, in the card and in the open chat.
   - Reference-style images (`![x][id]` with `[id]: url`).
   - HTML `src`, `srcset`, `poster` and `background` attributes, plus SVG `href`, in any attribute order and with any extra attributes.
   - CSS `url()` and `image-set()`, in `style=""` attributes and `<style>` blocks.
-- **Edits in place.** Only the URL text changes, so Markdown stays Markdown and every attribute, style and quote style is kept.
+- **Edits in place.** Apart from removing that space, only the URL text changes, so Markdown stays Markdown and every attribute, style and quote style is kept.
 - **Skips code.** URLs inside code blocks and inline code are left alone.
 - **Saves only what changed.** Only modified fields are written back to the PNG, then the character and the open editor are refreshed.
 - **Fixes the open chat.** Links in existing messages, swipes and extension data such as continue history are pointed at the local files. Local image paths that were mangled (for example, underscores stripped) are matched back to the real file.

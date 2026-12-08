@@ -1,7 +1,7 @@
 {
   "display_name": "Image Localizer",
   "author": "Roman Schiffino",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "js": "index.js",
   "license": "AGPL-3.0-or-later",
   "description": "/li downloads every remote image, video and audio file in a character card (all fields; markdown, HTML, CSS) to /user/images and rewrites the links in place."

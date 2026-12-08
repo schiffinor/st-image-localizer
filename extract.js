@@ -13,12 +13,17 @@ const MEDIA_EXT_RE = /\.(?:png|apng|jpe?g|jfif|gif|webp|avif|bmp|svg|ico|mp4|m4v
 // Balanced brackets one level deep, so `![a [b] c](x)` and the outer link of
 // `[![alt](img)](link)` both parse.
 const BRACKETS = String.raw`\[(?:[^\[\]\\]|\\.|\[(?:[^\[\]\\]|\\.)*\])*\]`;
+// SillyTavern's showdown accepts spaces/tabs between `]` and `(`:
+// `![alt] (url)` renders like `![alt](url)`. The gap is captured so it can be
+// normalized away.
+const GAP = String.raw`(?<gap>[ \t]*)`;
 // Markdown destination: <angle form> or a bare run with one level of balanced
-// parens (wiki-style `File_(1).png`), followed by an optional title.
-const DEST = String.raw`\(\s*(?:<(?<a>[^<>\n]+)>|(?<b>(?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.)*\))+))(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)`;
+// parens (wiki-style `File_(1).png`), then showdown's optional `=WxH` size
+// (parseImgDimensions is on in ST), then an optional title.
+const DEST = String.raw`\(\s*(?:<(?<a>[^<>\n]+)>|(?<b>(?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.)*\))+))(?:\s+=[*\d]+[A-Za-z%]{0,4}x[*\d]+[A-Za-z%]{0,4})?(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)`;
 
-const MD_IMAGE_RE = new RegExp('!' + BRACKETS + DEST, 'gd');
-const MD_LINK_RE = new RegExp('(?<!!)' + BRACKETS + DEST, 'gd');
+const MD_IMAGE_RE = new RegExp('!' + BRACKETS + GAP + DEST, 'gd');
+const MD_LINK_RE = new RegExp('(?<!!)' + BRACKETS + GAP + DEST, 'gd');
 const MD_REF_USE_RE = /!\[([^\]\n]*)\](?:\[([^\]\n]*)\])?/g;
 const MD_REF_DEF_RE = /^[ \t]{0,3}\[(?<id>[^\]\n]+)\]:[ \t]*(?:<(?<a>[^<>\n]+)>|(?<b>\S+))/gmd;
 
@@ -229,6 +234,39 @@ export function rewriteMediaRefs(text, replacer, opts) {
         last = ref.end;
     }
     return last === 0 ? text : out + text.slice(last);
+}
+
+/**
+ * Regularize `![alt] (url)` to `![alt](url)`: drop the spaces/tabs between `]`
+ * and `(` of markdown images, and of links whose target is a media file (the
+ * same links findMediaRefs picks up). Code is left alone.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function normalizeMarkdownSpacing(text) {
+    if (typeof text !== 'string' || !/\][ \t]+\(/.test(text)) return text;
+    const skip = codeRanges(text);
+    const inCode = (pos) => skip.some(([a, b]) => pos >= a && pos < b);
+    const gaps = new Map();
+    const collect = (re, isImage) => {
+        for (const m of text.matchAll(re)) {
+            const [s, e] = m.indices.groups.gap;
+            if (s === e || inCode(m.index)) continue;
+            const url = decodeEntities((m.groups.a ?? m.groups.b).trim());
+            if (isImage || looksLikeMedia(url)) gaps.set(s, e);
+        }
+    };
+    collect(MD_IMAGE_RE, true);
+    collect(MD_LINK_RE, false);
+    if (!gaps.size) return text;
+    let out = '';
+    let last = 0;
+    for (const [s, e] of [...gaps].sort((x, y) => x[0] - y[0])) {
+        out += text.slice(last, s);
+        last = e;
+    }
+    return out + text.slice(last);
 }
 
 /**

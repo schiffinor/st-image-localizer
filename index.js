@@ -16,6 +16,7 @@ import {
     forEachString,
     mapStrings,
     mapStringsInPlace,
+    normalizeMarkdownSpacing,
     rewriteMediaRefs,
     squashPath,
 } from './extract.js';
@@ -31,6 +32,7 @@ import {
  *         public/user/images/<Char_Name>/<avatar number>/<n>.<ext>
  *     (served at /user/images/...), deduplicating identical files
  *  4. splices the local paths into the exact URL spans -- markup is untouched
+ *     (except that `![alt] (url)` is regularized to `![alt](url)`)
  *  5. saves only the changed fields via /api/characters/merge-attributes
  *  6. refreshes the character in memory and in the editor, and fixes up the
  *     open chat: remote URLs become local, and local image paths that got
@@ -184,7 +186,7 @@ async function refreshCharacter(context, chid, avatar) {
  * @returns {number} messages changed
  */
 async function fixOpenChat(replacer) {
-    const rewrite = (s) => rewriteMediaRefs(s, replacer, { remoteOnly: false });
+    const rewrite = (s) => rewriteMediaRefs(normalizeMarkdownSpacing(s), replacer, { remoteOnly: false });
     let changed = 0;
     for (let i = 0; i < chat.length; i++) {
         const msg = chat[i];
@@ -235,7 +237,7 @@ async function localizeImages({ dry = false } = {}) {
 
         // Rewrite the card, then fix the chat against the card's final local paths.
         const replaceRemote = (ref) => urlMap.get(ref.url) ?? null;
-        const updated = mapStrings(card, (s) => rewriteMediaRefs(s, replaceRemote), SKIP_KEYS);
+        const updated = mapStrings(card, (s) => rewriteMediaRefs(normalizeMarkdownSpacing(s), replaceRemote), SKIP_KEYS);
         const fields = await saveCard(avatar, card, updated);
         if (fields) await refreshCharacter(context, chid, avatar);
 
@@ -243,6 +245,7 @@ async function localizeImages({ dry = false } = {}) {
 
         const parts = [];
         if (urlMap.size) parts.push(`${urlMap.size} file(s) localized${reused ? ` (${reused} already on disk)` : ""}`);
+        if (fields) parts.push(`${fields} card field(s) updated`);
         if (fixedMessages) parts.push(`${fixedMessages} chat message(s) fixed`);
         if (failed.length) {
             console.warn(LOG, "Failed downloads:", failed);

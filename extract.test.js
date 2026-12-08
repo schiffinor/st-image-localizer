@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findMediaRefs, rewriteMediaRefs, mapStrings, mapStringsInPlace, diffForMerge, squashPath, looksLikeMedia } from './extract.js';
+import { findMediaRefs, rewriteMediaRefs, normalizeMarkdownSpacing, mapStrings, mapStringsInPlace, diffForMerge, squashPath, looksLikeMedia } from './extract.js';
 
 const urls = (text, opts) => findMediaRefs(text, opts).map(r => r.url);
 const A = 'https://cdn.example.com/a.png';
@@ -105,4 +105,27 @@ test('squashPath matches underscore-mangled local paths', () => {
 test('looksLikeMedia ignores query strings', () => {
     assert.ok(looksLikeMedia(B));
     assert.ok(!looksLikeMedia('https://x.com/page?img=a.png'));
+});
+
+test('spaced markdown `![alt] (url)` (rendered by ST) is found and rewritten', () => {
+    assert.deepEqual(urls(`![x] (${A})`), [A]);
+    assert.deepEqual(urls(`![x]\t(${A} "t")`), [A]);
+    assert.deepEqual(urls(`[![x] (${A})]  (${B})`), [A, B]);
+    assert.deepEqual(urls('[a note] (https://site.com/page)'), []);
+    assert.deepEqual(urls(`![x]\n(${A})`), []); // showdown does not allow a newline here
+    assert.equal(rewriteMediaRefs(`![x] (${A})`, () => '/l.png'), '![x] (/l.png)');
+});
+
+test('normalizeMarkdownSpacing regularizes images and media links, nothing else', () => {
+    assert.equal(normalizeMarkdownSpacing(`![x] (${A}) and ![y]\t (/user/images/C/0.png "t")`), `![x](${A}) and ![y](/user/images/C/0.png "t")`);
+    assert.equal(normalizeMarkdownSpacing(`[![x] (${A})] (${B})`), `[![x](${A})](${B})`);
+    assert.equal(normalizeMarkdownSpacing(`[![x] (${A})] (https://site.com/page)`), `[![x](${A})] (https://site.com/page)`);
+    const untouched = '[a note] (see https://site.com) `![x] (' + A + ')` ![ok](' + A + ')';
+    assert.equal(normalizeMarkdownSpacing(untouched), untouched);
+});
+
+test('showdown image dimensions `=WxH` are supported', () => {
+    assert.deepEqual(urls(`![x](${A} =200x100)`), [A]);
+    assert.deepEqual(urls(`![x](${A} =50%x* "title")`), [A]);
+    assert.equal(rewriteMediaRefs(`![x](${A} =200x100)`, () => '/l.png'), '![x](/l.png =200x100)');
 });
